@@ -1,10 +1,3 @@
 views.filter.access_control_with_group_filter:
-  type: views.filter.in_operator
+  type: views.filter.string
   label: 'Select access control by Group'
-  mapping:
-    value:
-      type: sequence
-      label: 'Select access control by Group'
-      sequence:
-        type: string
-        label: 'Select access control by Group'

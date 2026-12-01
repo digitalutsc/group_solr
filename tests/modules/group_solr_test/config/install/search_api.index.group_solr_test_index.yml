@@ -1,0 +1,60 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - search_api.server.group_solr_test_server
+  module:
+    - group_solr
+    - media
+    - node
+    - search_api
+id: group_solr_test_index
+name: 'Group Solr test index'
+description: ''
+read_only: false
+field_settings:
+  group_access_control:
+    label: 'Group: Access Control'
+    property_path: search_api_group_access_control
+    type: string
+  name:
+    label: Name
+    datasource_id: 'entity:media'
+    property_path: name
+    type: string
+    dependencies:
+      module:
+        - media
+  title:
+    label: Title
+    datasource_id: 'entity:node'
+    property_path: title
+    type: string
+    dependencies:
+      module:
+        - node
+datasource_settings:
+  'entity:media':
+    bundles:
+      default: true
+      selected: {  }
+    languages:
+      default: true
+      selected: {  }
+  'entity:node':
+    bundles:
+      default: true
+      selected: {  }
+    languages:
+      default: true
+      selected: {  }
+processor_settings:
+  group_access_control: {  }
+tracker_settings:
+  default:
+    indexing_order: fifo
+options:
+  cron_limit: -1
+  index_directly: false
+  track_changes_in_references: false
+server: group_solr_test_server

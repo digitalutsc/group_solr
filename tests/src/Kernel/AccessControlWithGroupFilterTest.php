@@ -16,7 +16,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * Tests the "Access Control Filter - Configurable with Group" views filter.
  *
  * Everyone finds the items indexed as public ("200"); a member of a group
- * also finds the items indexed with that group's name.
+ * also finds the items indexed with that group's name, including items in
+ * other groups too.
  *
  * @group group_solr
  */
@@ -38,6 +39,13 @@ class AccessControlWithGroupFilterTest extends GroupSolrKernelTestBase {
   protected $beta;
 
   /**
+   * The items everyone finds.
+   *
+   * @var string[]
+   */
+  protected $public = ['Open', 'Open and Alpha', 'Public'];
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -53,9 +61,12 @@ class AccessControlWithGroupFilterTest extends GroupSolrKernelTestBase {
     $this->createObject('Open', [$open]);
     $this->createObject('Alpha only', [$this->alpha]);
     $this->createObject('Beta only', [$this->beta]);
+    $this->createObject('Alpha and Beta', [$this->alpha, $this->beta]);
+    // In a public group too: public.
+    $this->createObject('Open and Alpha', [$open, $this->alpha]);
 
     $this->index->reindex();
-    $this->assertSame(4, $this->index->indexItems());
+    $this->assertSame(6, $this->index->indexItems());
   }
 
   /**
@@ -63,30 +74,44 @@ class AccessControlWithGroupFilterTest extends GroupSolrKernelTestBase {
    */
   public function testAnonymous(): void {
     $this->setCurrentUser(new AnonymousUserSession());
-    $this->assertSame(['Open', 'Public'], $this->viewResults());
+    $this->assertSame($this->public, $this->viewResults());
   }
 
   /**
    * Users in no group find the public items only.
    */
   public function testAuthenticatedNonMember(): void {
-    $this->assertSame(['Open', 'Public'], $this->viewResults());
+    $this->assertSame($this->public, $this->viewResults());
+
+    // A member of another private group.
+    $gamma = $this->createAccessGroup('Gamma');
+    $gamma_member = $this->createUser();
+    $gamma->addMember($gamma_member);
+    $this->setCurrentUser($gamma_member);
+    $this->assertSame($this->public, $this->viewResults());
   }
 
   /**
    * Members also find the items of their groups.
+   *
+   * An item in two private groups is found by the members of either group.
    */
   public function testMember(): void {
     $alpha_member = $this->createUser();
     $this->alpha->addMember($alpha_member);
     $this->setCurrentUser($alpha_member);
-    $this->assertSame(['Alpha only', 'Open', 'Public'], $this->viewResults());
+    $this->assertResults(['Alpha and Beta', 'Alpha only']);
+
+    $beta_member = $this->createUser();
+    $this->beta->addMember($beta_member);
+    $this->setCurrentUser($beta_member);
+    $this->assertResults(['Alpha and Beta', 'Beta only']);
 
     $both = $this->createUser();
     $this->alpha->addMember($both);
     $this->beta->addMember($both);
     $this->setCurrentUser($both);
-    $this->assertSame(['Alpha only', 'Beta only', 'Open', 'Public'], $this->viewResults());
+    $this->assertResults(['Alpha and Beta', 'Alpha only', 'Beta only']);
   }
 
   /**
@@ -105,7 +130,11 @@ class AccessControlWithGroupFilterTest extends GroupSolrKernelTestBase {
     Term::create(['vid' => 'tags', 'name' => 'Alpha'])->save();
 
     $this->setCurrentUser($member);
-    $this->assertSame(['Open', 'Public'], $this->viewResults());
+    $this->assertSame($this->public, $this->viewResults());
+
+    // The item in Alpha and Beta is found through Beta.
+    $this->beta->addMember($member);
+    $this->assertResults(['Alpha and Beta', 'Beta only']);
   }
 
   /**
@@ -132,7 +161,7 @@ class AccessControlWithGroupFilterTest extends GroupSolrKernelTestBase {
     $admin->addRole($rid);
     $admin->save();
     $this->setCurrentUser($admin);
-    $this->assertSame(['Open', 'Public'], $this->viewResults());
+    $this->assertSame($this->public, $this->viewResults());
   }
 
   /**
@@ -167,6 +196,18 @@ class AccessControlWithGroupFilterTest extends GroupSolrKernelTestBase {
       ->buildOptionsForm($form, $form_state);
     $this->assertArrayHasKey('filter-descritpion', $form);
     $this->assertArrayNotHasKey('expose_button', $form);
+  }
+
+  /**
+   * Asserts the current user finds the public items and some private ones.
+   *
+   * @param string[] $private
+   *   The titles of the private items the user must find.
+   */
+  protected function assertResults(array $private): void {
+    $expected = array_merge($this->public, $private);
+    sort($expected);
+    $this->assertSame($expected, $this->viewResults());
   }
 
   /**

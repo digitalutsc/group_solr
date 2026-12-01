@@ -13,8 +13,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * Tests the values the "Group: Access Control" processor indexes.
  *
  * An item anonymous users may view is indexed as "200"; an item in groups
- * anonymous users may not view is indexed as the sorted, comma-separated
- * names of its groups.
+ * anonymous users may not view is indexed with the names of its groups, one
+ * value per group, sorted.
  *
  * @group group_solr
  */
@@ -35,6 +35,8 @@ class AccessControlProcessorTest extends GroupSolrKernelTestBase {
     $property = $properties['search_api_group_access_control'];
     $this->assertInstanceOf(ProcessorPropertyInterface::class, $property);
     $this->assertSame('string', $property->getDataType());
+    // One value per group: the field is multi-valued on every backend.
+    $this->assertTrue($property->isList());
     $this->assertSame('group_access_control', $property->getProcessorId());
 
     // Nothing per datasource.
@@ -79,9 +81,18 @@ class AccessControlProcessorTest extends GroupSolrKernelTestBase {
 
     $this->assertSame(['Alpha'], $this->indexedValues($this->createObject('A', [$alpha])));
     $this->assertSame(['Beta'], $this->indexedValues($this->createObject('B', [$beta])));
-    // Sorted by name, whatever the order they were added in.
+    // One value per group, sorted by name, whatever the order they were
+    // added in.
     $both = $this->createObject('Both', [$beta, $alpha]);
-    $this->assertSame(['Alpha,Beta'], $this->indexedValues($both));
+    $this->assertSame(['Alpha', 'Beta'], $this->indexedValues($both));
+    $gamma = $this->createAccessGroup('Gamma');
+    $three = $this->createObject('Three', [$gamma, $alpha, $beta]);
+    $this->assertSame(['Alpha', 'Beta', 'Gamma'], $this->indexedValues($three));
+
+    // Two groups with the same name give one value.
+    $other_alpha = $this->createAccessGroup('Alpha');
+    $same = $this->createObject('Same name', [$alpha, $other_alpha]);
+    $this->assertSame(['Alpha'], $this->indexedValues($same));
   }
 
   /**
@@ -152,9 +163,12 @@ class AccessControlProcessorTest extends GroupSolrKernelTestBase {
     $this->assertSame(5, $this->index->indexItems());
 
     $this->assertSame(['Open', 'Public'], $this->search('200'));
-    $this->assertSame(['Alpha only'], $this->search('Alpha'));
-    $this->assertSame(['Alpha and Beta'], $this->search('Alpha,Beta'));
-    $this->assertSame([$media->label()], $this->search('Beta'));
+    // An item in two groups is found by the name of either group.
+    $this->assertSame(['Alpha and Beta', 'Alpha only'], $this->search('Alpha'));
+    $expected = ['Alpha and Beta', $media->label()];
+    sort($expected);
+    $this->assertSame($expected, $this->search('Beta'));
+    $this->assertSame([], $this->search('Alpha,Beta'));
   }
 
   /**

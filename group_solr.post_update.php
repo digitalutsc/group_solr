@@ -18,16 +18,35 @@ function group_solr_post_update_filter_cache_contexts() {
   // Not ConfigEntityUpdater: on Drupal 10 a view saved with trusted data
   // keeps its stored cache metadata.
   $views = \Drupal::entityTypeManager()->getStorage('view')->loadMultiple();
+  $failed = [];
   foreach ($views as $view) {
     foreach ($view->get('display') as $display) {
       foreach ($display['display_options']['filters'] ?? [] as $filter) {
         if (($filter['plugin_id'] ?? NULL) === 'access_control_with_group_filter') {
-          $view->save();
+          // A view that can't be saved (e.g. it names a plugin whose module
+          // is gone) keeps its old cache metadata; the other views and
+          // updates still run.
+          try {
+            $view->save();
+          }
+          catch (\Throwable $e) {
+            $failed[] = $view->label() . ' (' . $view->id() . ')';
+            \Drupal::logger('group_solr')->warning('Could not re-save the view @view: @message', [
+              '@view' => $view->id(),
+              '@message' => $e->getMessage(),
+            ]);
+          }
           continue 3;
         }
       }
     }
   }
+  if (!$failed) {
+    return NULL;
+  }
+  return t('Could not re-save these views, so their cached results may still be shared between users until they are fixed and saved: @views.', [
+    '@views' => implode(', ', $failed),
+  ]);
 }
 
 /**

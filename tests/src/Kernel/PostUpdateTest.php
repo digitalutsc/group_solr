@@ -50,6 +50,38 @@ class PostUpdateTest extends GroupSolrKernelTestBase {
   }
 
   /**
+   * A view that can't be saved doesn't stop the update or the other views.
+   *
+   * On a site a view with the filter may name a plugin that is gone (e.g. an
+   * exposed form from an uninstalled module), so saving it throws.
+   */
+  public function testFilterCacheContextsWithBrokenView(): void {
+    $data = $this->config('views.view.group_solr_test')->get();
+    $data['id'] = 'broken';
+    $data['label'] = 'Broken view';
+    $data['display']['page_1']['display_options']['path'] = 'broken';
+    $data['display']['default']['display_options']['exposed_form'] = [
+      'type' => 'group_solr_missing_plugin',
+      'options' => [],
+    ];
+    unset($data['uuid']);
+    // Straight to storage, as on a site: the config schema has no entry for
+    // the missing plugin.
+    $this->container->get('config.storage')->write('views.view.broken', $data);
+    $config = $this->config('views.view.group_solr_test');
+    $config->set('display.default.cache_metadata.contexts', ['languages:language_interface']);
+    $config->save();
+    $this->container->get('entity_type.manager')->getStorage('view')
+      ->resetCache();
+
+    $message = (string) $this->runPostUpdate('filter_cache_contexts');
+
+    $this->assertContains('user', $this->config('views.view.group_solr_test')
+      ->get('display.default.cache_metadata.contexts'));
+    $this->assertStringContainsString('Broken view (broken)', $message);
+  }
+
+  /**
    * The indexes with the access control field are marked for reindexing.
    *
    * Items in several groups are now indexed with one value per group, in a

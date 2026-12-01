@@ -29,3 +29,32 @@ function group_solr_post_update_filter_cache_contexts() {
     }
   }
 }
+
+/**
+ * Mark the search indexes with the group access control field for reindexing.
+ *
+ * An item in several private groups is now indexed with one value per group
+ * instead of one comma-separated value, so the field is multi-valued (on
+ * Solr it moves from "ss_group_access_control" to "sm_group_access_control").
+ * Until an index is reindexed, its views with the group access control filter
+ * find only the items indexed since.
+ */
+function group_solr_post_update_index_groups_separately() {
+  $fields_helper = \Drupal::service('search_api.fields_helper');
+  $indexes = \Drupal::entityTypeManager()->getStorage('search_api_index')
+    ->loadMultiple();
+  $reindexed = [];
+  foreach ($indexes as $index) {
+    $fields = $fields_helper->filterForPropertyPath($index->getFields(), NULL, 'search_api_group_access_control');
+    if ($fields && $index->status()) {
+      $index->reindex();
+      $reindexed[] = $index->label();
+    }
+  }
+  if (!$reindexed) {
+    return NULL;
+  }
+  return t('Marked for reindexing: @indexes. Index them now (drush search-api:index): until then, searches filtered by group access control miss the items not yet reindexed.', [
+    '@indexes' => implode(', ', $reindexed),
+  ]);
+}

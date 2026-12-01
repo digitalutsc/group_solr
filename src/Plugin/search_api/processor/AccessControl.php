@@ -38,6 +38,8 @@ class AccessControl extends ProcessorPluginBase {
         'description' => $this->t('Add a field to determine access control with Group'),
         'type' => 'string',
         'processor_id' => $this->getPluginId(),
+        // One value per group of a private item.
+        'is_list' => TRUE,
       ];
       $properties['search_api_group_access_control'] = new AddAccessControlProperty($definition);
     }
@@ -85,7 +87,7 @@ class AccessControl extends ProcessorPluginBase {
           ->addCacheContexts(['user.group_permissions']);
 
         if ($access->isAllowed()) {
-          $value = "200";
+          $values = ["200"];
         }
         else {
           // The names of the groups the node or media item is in.
@@ -95,18 +97,17 @@ class AccessControl extends ProcessorPluginBase {
               $groups[] = $group->label();
             }
           }
-          $groups = array_unique($groups);
-          sort($groups);
-          $value = implode(",", $groups);
+          $values = array_unique($groups);
+          sort($values);
         }
 
       }
       else {
-        $value = "200";
+        $values = ["200"];
       }
     }
     else {
-      $value = "200";
+      $values = ["200"];
     }
 
     // Index field.
@@ -114,7 +115,9 @@ class AccessControl extends ProcessorPluginBase {
     $fields = $this->getFieldsHelper()
       ->filterForPropertyPath($fields, NULL, 'search_api_group_access_control');
     foreach ($fields as $field) {
-      $field->addValue($value);
+      foreach ($values as $value) {
+        $field->addValue($value);
+      }
     }
   }
 

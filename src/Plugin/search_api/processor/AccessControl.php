@@ -2,7 +2,6 @@
 
 namespace Drupal\group_solr\Plugin\search_api\processor;
 
-use Drupal\islandora_group\Utilities;
 use Drupal\group\Entity\GroupRelationship;
 use Drupal\search_api\Datasource\DatasourceInterface;
 use Drupal\search_api\Item\ItemInterface;
@@ -89,7 +88,14 @@ class AccessControl extends ProcessorPluginBase {
           $value = "200";
         }
         else {
-          $groups = Utilities::getGroupsByNode($entity->id());
+          // The names of the groups the node or media item is in.
+          $groups = [];
+          foreach ($group_contents as $group_content) {
+            if ($group = $group_content->getGroup()) {
+              $groups[] = $group->label();
+            }
+          }
+          $groups = array_unique($groups);
           sort($groups);
           $value = implode(",", $groups);
         }

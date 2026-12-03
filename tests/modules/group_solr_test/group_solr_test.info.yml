@@ -1,0 +1,11 @@
+name: 'Group Solr test'
+type: module
+description: 'A database search server, an index of repository items and media, and a view with the group access control filter.'
+package: Testing
+core_version_requirement: ^10 || ^11
+dependencies:
+  - drupal:media
+  - drupal:node
+  - drupal:views
+  - group_solr:group_solr
+  - search_api:search_api_db

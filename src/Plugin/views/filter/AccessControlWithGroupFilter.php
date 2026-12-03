@@ -62,6 +62,16 @@ class AccessControlWithGroupFilter extends Standard {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public function getCacheContexts() {
+    $contexts = parent::getCacheContexts();
+    // The results depend on the groups the current user is a member of.
+    $contexts[] = 'user';
+    return $contexts;
+  }
+
+  /**
    * Builds the options form.
    */
   public function buildOptionsForm(&$form, FormStateInterface $form_state) {

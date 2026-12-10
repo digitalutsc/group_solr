@@ -1,0 +1,5 @@
+services:
+  group_solr.legacy_access_control_field_subscriber:
+    class: Drupal\group_solr\EventSubscriber\LegacyAccessControlFieldSubscriber
+    tags:
+      - { name: event_subscriber }

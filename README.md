@@ -26,3 +26,19 @@ composer require digitalutsc/group_solr
   - Field's values to be indexed to Solr:
     - Public: 200 
     - Private: 403
+
+## Upgrading from 1.0.2 or earlier
+  - Since 1.0.3 an item in several private groups is indexed with one value per group, so the
+    field is multi-valued: on Solr it moves from `ss_group_access_control` to
+    `sm_group_access_control`. Run `drush updb`, then reindex (`drush search-api:index`).
+  - Until an index is reindexed, searches through Search API (views with the access control
+    filter) also match the old `ss_*` field, so nothing disappears in the meantime. Items of
+    several private groups are found once they are reindexed.
+  - Indexes of Solr documents (e.g. a multisite index over other sites' documents) name the Solr
+    field directly, usually `property_path: ss_group_access_control`. Their filters also match
+    `sm_group_access_control`, so they keep finding the documents of sites that were reindexed.
+    Point them at `sm_group_access_control` once every site is reindexed.
+  - When every index has been reindexed, switch the fallback off in `settings.php`:
+    `$settings['group_solr_legacy_access_field'] = FALSE;`
+  - Clients that query Solr directly, such as the Federated Search front end, are not covered:
+    if they name `ss_group_access_control`, point them at `sm_group_access_control`.

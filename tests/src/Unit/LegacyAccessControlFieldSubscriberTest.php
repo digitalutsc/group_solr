@@ -19,6 +19,12 @@ use Solarium\QueryType\Select\Query\Query as SolariumSelectQuery;
 
 /**
  * Tests widening filter queries to the pre-1.0.3 access control field.
+ *
+ * The attributes are for PHPUnit 10 and later (Drupal 11), the annotations
+ * for PHPUnit 9 (Drupal 10), which ignores attributes.
+ *
+ * @coversDefaultClass \Drupal\group_solr\EventSubscriber\LegacyAccessControlFieldSubscriber
+ * @group group_solr
  */
 #[CoversClass(LegacyAccessControlFieldSubscriber::class)]
 #[Group('group_solr')]
@@ -31,6 +37,8 @@ class LegacyAccessControlFieldSubscriberTest extends UnitTestCase {
 
   /**
    * Tests that clauses on the field match the legacy field too.
+   *
+   * @dataProvider providerWiden
    */
   #[DataProvider('providerWiden')]
   public function testWiden(string $query, string $expected): void {
@@ -95,6 +103,8 @@ class LegacyAccessControlFieldSubscriberTest extends UnitTestCase {
 
   /**
    * Tests which fields of which indexes get widened, and in which direction.
+   *
+   * @dataProvider providerOnPreQuery
    */
   #[DataProvider('providerOnPreQuery')]
   public function testOnPreQuery(array $fields, string $filter, string $expected, bool $solr = TRUE, bool $enabled = TRUE): void {
